@@ -2346,11 +2346,42 @@ body[data-route="project"] #main-content { container-type: normal; }
 .ql-tool-origin strong { font-size: 13px; }
 .ql-tool-origin small { margin-top: 3px; color: var(--muted); font-size: 12px; }
 
-.ql-area-card > img { width: 100%; height: 116px; object-fit: cover; }
-.ql-area-card__body { display: grid; gap: 10px; padding: 12px 13px; }
-.ql-area-card h2 { margin: 0; font-size: 17px; }
-.ql-area-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.ql-area-links a { display: flex; align-items: center; justify-content: center; gap: 3px; min-height: 40px; border-radius: 8px; background: var(--tool-soft); color: var(--jade-deep); font-size: 13px; font-weight: 650; }
+.ql-area-page { padding-top: 6px; }
+.ql-area-page .ql-tool-tabs {
+  justify-content: space-between;
+  gap: 3px;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+.ql-area-page .ql-tool-tabs a {
+  min-height: 44px;
+  padding: 2px 4px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.ql-area-page .ql-tool-tabs a[aria-current="page"] { border-color: var(--jade); color: var(--jade-deep); }
+.ql-area-page .ql-tool-tabs a:focus-visible { outline-offset: -2px; }
+.ql-area-row { display: grid; gap: 6px; padding: 12px 0 15px; }
+.ql-area-row + .ql-area-row { border-top: 1px solid var(--line); }
+.ql-area-row__heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ql-area-row h2 { font-size: 18px; line-height: 1.4; }
+.ql-area-row__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 36px;
+  color: var(--jade);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.ql-area-row__link:hover { text-decoration: underline; }
+.ql-area-row__amenities, .ql-area-row__stats { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.ql-area-row__stats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.ql-area-row__stats strong { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .ql-ai-form label { color: var(--ink); font-size: 13px; font-weight: 700; }
 .ql-ai-form textarea { min-width: 0; width: 100%; min-height: 83px; margin: -7px 0 0; padding: 10px; border: 1px solid var(--tool-line); border-radius: 9px; background: #f6f8f5; color: var(--ink); font: inherit; font-size: 16px; line-height: 1.45; resize: vertical; }
@@ -4590,7 +4621,7 @@ function renderChrome(page, params) {
     <a href="${route('home')}" aria-label="返回首页">${icon('home', 19)}</a>
   </div>`;
   const action = page === 'project' && catalog.getProject(params.get('id')) ? `<button class="app-topbar__action" type="button" data-app-project-share aria-label="查看项目分享链接">${icon('external', 17)}</button>` : '';
-  const titleTag = ['news', 'projects', 'project', 'prices', 'tickets', 'topics', 'policies', 'profile'].includes(page) ? 'h1' : 'div';
+  const titleTag = ['news', 'projects', 'project', 'prices', 'tickets', 'topics', 'policies', 'areas', 'profile'].includes(page) ? 'h1' : 'div';
   header.innerHTML = `<div class="app-topbar"><div class="app-topbar__start">${navigation}</div><${titleTag} class="app-topbar__title">${esc(pageTitle(page, params))}</${titleTag}><div class="app-topbar__end">${action}</div></div>`;
   mobileNav.innerHTML = mainTabs.map(tab => `<a href="${route(tab.id)}"${tab.id === activePage ? ' aria-current="page"' : ''}>${icon(tab.icon, 21)}${tab.label}</a>`).join('');
 }
@@ -4775,27 +4806,32 @@ window.renderRefreshedHome = function () {
 
   const districts = () => [...new Set(catalog.projects.map(project => project.district))];
 
-  function areaCard(district) {
+  function areaRow(district) {
     const projects = catalog.projects.filter(project => project.district === district);
     const amenities = [...new Set(projects.flatMap(project => project.amenities || []))].slice(0, 4);
     const rooms = projects.flatMap(project => catalog.getRooms(project.id)).filter(room => room.status === '可售');
     const unitPrices = rooms.map(room => room.unitPrice);
-    const priceLabel = unitPrices.length ? `${integer.format(Math.min(...unitPrices))}–${integer.format(Math.max(...unitPrices))} 元/㎡` : '暂无';
-    return `<article class="ql-tool-card ql-area-card"><img src="${esc(asset(projects[0].cover))}" alt="" loading="lazy">
-      <div class="ql-area-card__body"><h2>${esc(district)}</h2><div class="ql-tool-tags">${amenities.map(item => `<span class="ql-tool-tag">${esc(item)}</span>`).join('')}</div>
-      <dl class="ql-tool-stats"><div><dt>示例项目</dt><dd>${projects.length} 个</dd></div><div><dt>可售示例单价</dt><dd>${priceLabel}</dd></div></dl>
-      <div class="ql-area-links"><a href="${href('projects', { district })}">看楼盘 ${icon('chevron', 14)}</a><a href="${href('map', { query: district })}">${icon('map', 16)} 地图找房</a></div></div>
+    const priceLabel = unitPrices.length
+      ? [...new Set([Math.min(...unitPrices), Math.max(...unitPrices)])].map(value => integer.format(value)).join('–')
+      : '';
+    return `<article class="ql-area-row">
+      <div class="ql-area-row__heading">
+        <h2>${esc(district)}</h2>
+        <a class="ql-area-row__link" href="${href('projects', { district })}" aria-label="看${esc(district)}楼盘">看楼盘 ${icon('chevron', 14)}</a>
+      </div>
+      ${amenities.length ? `<p class="ql-area-row__amenities">${esc(amenities.join(' · '))}</p>` : ''}
+      <p class="ql-area-row__stats"><span>${projects.length} 个示例项目</span>
+        ${priceLabel ? `<span>可售示例单价 <strong>${priceLabel} 元/㎡</strong></span>` : '<span>暂无可售示例房源</span>'}
+      </p>
     </article>`;
   }
 
   function renderAreas(params = new URLSearchParams()) {
     const names = districts();
     const district = names.includes(params.get('district')) ? params.get('district') : '';
-    return `<section class="page-shell ql-tool-page" aria-label="区域价值">
-      ${heading('片区生活与房源', '比较示例楼盘分布、可售单价及周边配套。', 'compass')}
+    return `<section class="page-shell ql-area-page" aria-label="片区概览">
       ${toolTabs('areas', 'district', names.map(name => [name, name]), district)}
-      <div class="ql-tool-list">${(district ? [district] : names).map(areaCard).join('')}</div>
-      <p class="ql-tool-note">单价范围和配套线索来自当前示例楼盘，按片区汇总。</p>
+      ${(district ? [district] : names).map(areaRow).join('')}
     </section>`;
   }
 
